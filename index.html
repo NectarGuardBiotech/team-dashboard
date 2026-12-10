@@ -249,12 +249,13 @@ body{perspective:1800px}
 <body>
 <div id="gate"><div class="box">
   <img src="img/logo-drop.png" alt="">
-  <div id="g-load"><h1>Opening dashboard…</h1><div class="spin"></div></div>
+  <div id="g-load"><h1>Logging in…</h1><div class="spin"></div></div>
   <div id="g-ask" class="hide">
-    <h1>NectarGuard team dashboard</h1>
-    <p>Enter the team code once. This device will remember it.</p>
-    <input id="code" placeholder="Team code" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button id="btn" type="button">Open</button>
+    <h1>Team login</h1>
+    <p>NectarGuard team dashboard. Log in once and this device stays logged in.</p>
+    <form id="lf" onsubmit="return false"><input type="text" name="username" value="NectarGuard team" autocomplete="username" style="display:none">
+    <div style="position:relative"><input id="code" type="password" placeholder="Team password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><span id="eye" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:13px;color:#E4C27A">Show</span></div>
+    <button id="btn" type="submit">Log in</button></form>
     <div class="err" id="err"></div>
   </div>
 </div></div>
@@ -274,22 +275,25 @@ body{perspective:1800px}
 <script>
 /* The team code is NOT in this page (the page is public). It lives only on each team member's device. */
 var API='https://script.google.com/macros/s/AKfycbwuJDaLqS2FWpWrAbEnG2CuN3vbDFduuY3gZMHyrJBt5uYIHe7CcSEVmQLSe02ZtPFi/exec', KEY='ng_team_code';
-function getC(){ try{return localStorage.getItem(KEY)||'';}catch(e){return '';} }
-function putC(v){ try{ v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY);}catch(e){} }
-function ask(msg){ document.getElementById('g-load').className='hide'; document.getElementById('g-ask').className=''; document.getElementById('err').textContent=msg||''; document.getElementById('code').focus(); }
+function ck(){ var m=document.cookie.match(/(?:^|; )ng_team_code=([^;]*)/); return m?decodeURIComponent(m[1]):''; }
+function getC(){ var v=''; try{ v=localStorage.getItem(KEY)||''; }catch(e){} return v||ck(); }
+function putC(v){ try{ v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY);}catch(e){}
+  document.cookie='ng_team_code='+(v?encodeURIComponent(v)+'; max-age=315360000':'; max-age=0')+'; path=/; SameSite=Lax; Secure'; }
+function ask(msg){ document.getElementById('g-load').className='hide'; document.getElementById('g-ask').className=''; document.getElementById('err').textContent=msg||''; var c=document.getElementById('code'); if(!c.value) c.value=getC(); c.focus(); }
 function load(code){
   document.getElementById('g-ask').className='hide'; document.getElementById('g-load').className='';
   fetch(API+'?a=team&k='+encodeURIComponent(code+'.json')).then(function(r){return r.text();}).then(function(t){ var j; try{ j=JSON.parse(t); }catch(e){ return ask('The server is not updated yet. Replace Dashboard.gs and deploy a new version, then try again.'); }
-    if(!j.ok){ putC(''); return ask('That code is not valid. Ask the team for the current code.'); }
+    if(!j.ok){ putC(''); return ask('Wrong password. Try again.'); }
     if(!j.data) return ask('The server is not updated yet. Deploy the new Apps Script version, then try again.');
     putC(code); document.getElementById('gate').className='hide'; document.getElementById('appwin').classList.remove('hide'); boot(j.data);
   }).catch(function(){ ask('Could not reach the server. Check the internet and try again.'); });
 }
 var fromLink=decodeURIComponent((location.hash||'').replace(/^#/,'')).trim();
-if(fromLink) history.replaceState(null,'',location.pathname);
+if(fromLink){ putC(fromLink); history.replaceState(null,'',location.pathname); }
 var code0=fromLink||getC(); if(location.search.indexOf('change')!==-1) code0='';
 if(code0) load(code0); else ask();
-document.getElementById('btn').onclick=function(){ var v=document.getElementById('code').value.trim(); if(v.length<10) return ask('That code looks too short.'); load(v); };
+document.getElementById('btn').onclick=function(){ var v=document.getElementById('code').value.trim(); if(v.length<4) return ask('Enter the team password.'); load(v); };
+document.getElementById('eye').onclick=function(){ var c=document.getElementById('code'); c.type=c.type==='password'?'text':'password'; this.textContent=c.type==='password'?'Show':'Hide'; };
 document.getElementById('code').addEventListener('keydown',function(e){ if(e.key==='Enter') document.getElementById('btn').click(); });
 
 function boot(D){
